@@ -1,0 +1,2256 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>装置起動タイミングシーケンサー (プランB: 簡易版)</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #090d16;
+            --bg-surface: #111827;
+            --bg-surface-hover: #1f2937;
+            --bg-element: #1e293b;
+            --bg-element-active: #334155;
+            --border-color: #374151;
+            
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --text-muted: #6b7280;
+            
+            --color-primary: #3b82f6;
+            --color-primary-glow: rgba(59, 130, 246, 0.3);
+            --color-ready: #10b981;
+            --color-ready-glow: rgba(16, 185, 129, 0.3);
+            --color-imminent: #ef4444;
+            --color-imminent-glow: rgba(239, 68, 68, 0.4);
+            --color-warning: #f59e0b;
+            
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            
+            --transition-speed: 0.2s;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            padding: 1.5rem;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            overflow-x: hidden;
+        }
+
+        .glass-panel {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.25rem;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .text-mono {
+            font-family: var(--font-mono);
+        }
+
+        /* Header Layout */
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .header-title-section h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            background: linear-gradient(to right, #10b981, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-title-section p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+        }
+
+        /* Clocks Container */
+        .clocks-container {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 1.5rem;
+            background-color: rgba(17, 24, 39, 0.8);
+            padding: 0.75rem 1.25rem;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        .clock-display {
+            display: flex;
+            flex-direction: column;
+            gap: 0.125rem;
+        }
+
+        .clock-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .clock-time {
+            font-size: 1.875rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .clock-time.sync {
+            color: #34d399;
+            text-shadow: 0 0 15px rgba(52, 211, 153, 0.3);
+        }
+
+        /* Offset Controls */
+        .offset-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background-color: var(--bg-element);
+            padding: 0.25rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .offset-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            padding: 0.5rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color var(--transition-speed);
+        }
+
+        .offset-btn:hover {
+            background-color: var(--bg-element-active);
+        }
+
+        .offset-value-input {
+            width: 70px;
+            background-color: var(--bg-base);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            text-align: center;
+            font-weight: 600;
+            padding: 0.4rem;
+            font-size: 0.875rem;
+        }
+
+        /* Dashboard Grid Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            gap: 1.5rem;
+            align-items: start;
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Settings Panels */
+        .settings-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .settings-section-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+            color: #34d399;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 0.375rem;
+        }
+
+        .form-control {
+            width: 100%;
+            background-color: var(--bg-element);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            padding: 0.5rem 0.75rem;
+            font-size: 0.875rem;
+            transition: border-color var(--transition-speed);
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--color-ready);
+        }
+
+        .form-row {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .form-row > * {
+            flex: 1;
+        }
+
+        /* Device Checkbox list Group */
+        .device-checkbox-container {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            background-color: rgba(30, 41, 59, 0.2);
+            padding: 0.75rem;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+        }
+
+        .device-checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 500;
+            user-select: none;
+        }
+
+        .device-badge-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .badge-dot-A { background-color: #3b82f6; box-shadow: 0 0 6px #3b82f6; }
+        .badge-dot-B { background-color: #10b981; box-shadow: 0 0 6px #10b981; }
+        .badge-dot-C { background-color: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+
+        /* Controls Section */
+        .main-control-panel {
+            display: flex;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .btn-action {
+            flex: 1;
+            padding: 0.875rem;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            transition: all var(--transition-speed);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-start {
+            background-color: var(--color-ready);
+            color: #ffffff;
+            box-shadow: 0 4px 12px var(--color-ready-glow);
+        }
+
+        .btn-start:hover:not(:disabled) {
+            background-color: #059669;
+            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.5);
+        }
+
+        .btn-start:disabled {
+            background-color: var(--bg-element);
+            color: var(--text-muted);
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .btn-stop {
+            background-color: var(--color-imminent);
+            color: #ffffff;
+            box-shadow: 0 4px 12px var(--color-imminent-glow);
+        }
+
+        .btn-stop:hover {
+            background-color: #dc2626;
+            box-shadow: 0 4px 16px rgba(239, 68, 68, 0.6);
+        }
+
+        .btn-reset {
+            background-color: var(--bg-element);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+        }
+
+        .btn-reset:hover {
+            background-color: var(--bg-element-active);
+        }
+
+        /* Timeline Area */
+        .timeline-container {
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+
+        .timeline-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .timeline-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 200px;
+            background-color: #0d131f;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* Operation Pads Section */
+        .operation-pads {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        @media (max-width: 640px) {
+            .operation-pads {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .pad-card {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            background-color: var(--bg-surface);
+            overflow: hidden;
+            transition: all var(--transition-speed);
+        }
+
+        .pad-card.disabled {
+            opacity: 0.2;
+            pointer-events: none;
+        }
+
+        .pad-header {
+            padding: 0.5rem 0.75rem;
+            background-color: rgba(30, 41, 59, 0.4);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .pad-name {
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        .pad-progress {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .pad-btn {
+            flex: 1;
+            background-color: transparent;
+            border: none;
+            padding: 1.75rem 1rem;
+            color: var(--text-primary);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            position: relative;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .pad-progress-large {
+            font-size: 2.25rem;
+            font-weight: 800;
+            color: #00f2fe;
+            text-shadow: 0 0 12px rgba(0, 242, 254, 0.4);
+            margin-bottom: 0.125rem;
+        }
+
+        .pad-target-info {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+        }
+
+        .pad-countdown {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-top: 0.125rem;
+        }
+
+        /* Pad Warnings Colorings */
+        .pad-card.state-ready {
+            border-color: var(--color-ready);
+            box-shadow: 0 0 15px var(--color-ready-glow);
+        }
+        .pad-card.state-ready .pad-header {
+            background-color: rgba(16, 185, 129, 0.15);
+            border-bottom-color: var(--color-ready);
+        }
+        .pad-card.state-ready .pad-countdown {
+            color: var(--color-ready);
+        }
+
+        .pad-card.state-imminent {
+            border-color: var(--color-imminent);
+            box-shadow: 0 0 20px var(--color-imminent-glow);
+            animation: pulse-bg-red 1.2s infinite;
+        }
+        .pad-card.state-imminent .pad-header {
+            background-color: rgba(239, 68, 68, 0.2);
+            border-bottom-color: var(--color-imminent);
+        }
+        .pad-card.state-imminent .pad-countdown {
+            color: var(--color-imminent);
+        }
+
+        @keyframes pulse-bg-red {
+            0% { background-color: var(--bg-surface); }
+            50% { background-color: rgba(239, 68, 68, 0.05); }
+            100% { background-color: var(--bg-surface); }
+        }
+
+        /* Hit Flashing */
+        .pad-card.hit-flash {
+            animation: hit-flash-anim 0.2s ease-out;
+        }
+        @keyframes hit-flash-anim {
+            0% { transform: scale(0.97); filter: brightness(1.8); background-color: var(--color-primary-glow); }
+            100% { transform: scale(1); filter: brightness(1); background-color: var(--bg-surface); }
+        }
+
+        /* Logs Section */
+        .logs-section {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            max-height: 400px;
+        }
+
+        .logs-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logs-title {
+            font-size: 1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logs-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .logs-table-wrapper {
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background-color: #0b0f19;
+            flex: 1;
+            min-height: 150px;
+        }
+
+        .logs-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.875rem;
+        }
+
+        .logs-table th {
+            background-color: var(--bg-surface);
+            color: var(--text-secondary);
+            font-weight: 600;
+            padding: 0.625rem 0.875rem;
+            position: sticky;
+            top: 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .logs-table td {
+            padding: 0.625rem 0.875rem;
+            border-bottom: 1px solid rgba(55, 65, 81, 0.5);
+        }
+
+        .logs-table tr:hover {
+            background-color: rgba(30, 41, 59, 0.3);
+        }
+
+        .badge-dev {
+            padding: 0.125rem 0.375rem;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 0.75rem;
+        }
+        .badge-dev.A { background-color: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+        .badge-dev.B { background-color: rgba(16, 185, 129, 0.15); color: #34d399; }
+        .badge-dev.C { background-color: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+
+        .dev-diff-good { color: #34d399; font-weight: 600; }
+        .dev-diff-warn { color: #fbbf24; font-weight: 600; }
+        .dev-diff-bad { color: #f87171; font-weight: 600; }
+
+        .simulation-card {
+            margin-top: auto;
+            border: 1px dashed var(--border-color);
+            background-color: rgba(30, 41, 59, 0.15);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Section -->
+    <header>
+        <div class="header-title-section">
+            <h1>装置起動タイミングシーケンサー <span style="font-size:0.75rem; padding:0.25rem 0.5rem; background-color:var(--bg-element); border-radius:4px; color:var(--color-ready); border:1px solid var(--border-color); margin-left:0.5rem; vertical-align:middle;">プランB: 簡易版</span></h1>
+            <p>定型自動生成パターン搭載型 (初心者対応)</p>
+        </div>
+
+        <div class="clocks-container">
+            <!-- Sync Clock -->
+            <div class="clock-display">
+                <span class="clock-label" id="clock-main-label">現在時刻 (同期値)</span>
+                <span class="clock-time sync text-mono" id="clock-sync">00:00:00.000</span>
+            </div>
+
+            <!-- PC System Clock -->
+            <div class="clock-display">
+                <span class="clock-label">システム時刻</span>
+                <span class="clock-time text-mono" style="font-size: 1.25rem; color: var(--text-secondary);" id="clock-system">00:00:00.000</span>
+            </div>
+
+            <!-- Offset Adjusters -->
+            <div class="clock-display">
+                <span class="clock-label">時刻オフセット微調整</span>
+                <div class="offset-controls">
+                    <button class="offset-btn" onclick="adjustOffset(-1.0)">-1.0s</button>
+                    <button class="offset-btn" onclick="adjustOffset(-0.1)">-0.1s</button>
+                    <input type="number" step="0.1" class="offset-value-input text-mono" id="offset-input" value="0.0" onchange="setOffsetDirectly(this.value)">
+                    <button class="offset-btn" onclick="adjustOffset(0.1)">+0.1s</button>
+                    <button class="offset-btn" onclick="adjustOffset(1.0)">+1.0s</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Dashboard Main Grid -->
+    <div class="dashboard-grid">
+        
+        <!-- Sidebar: Simplified Configuration -->
+        <div class="settings-sidebar">
+            
+            <div class="glass-panel">
+                <h2 class="settings-section-title">
+                    <svg style="width:18px;height:18px" viewBox="0 0 24 24"><path fill="currentColor" d="M12,15.5A2.5,2.5 0 0,1 9.5,13A2.5,2.5 0 0,1 12,10.5A2.5,2.5 0 0,1 14.5,13A2.5,2.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.47,5.34 14.86,5.08L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.14,5.08C8.53,5.34 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.95C7.96,18.34 8.53,18.66 9.14,18.92L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.86,18.92C15.47,18.66 16.04,18.34 16.56,17.95L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z" /></svg>
+                    起動条件設定
+                </h2>
+                
+                <!-- Start Mode -->
+                <div class="form-group">
+                    <label for="start-mode">スタート方式</label>
+                    <select class="form-control" id="start-mode" onchange="toggleStartModeElements()">
+                        <option value="manual">手動ストップウォッチスタート (相対)</option>
+                        <option value="first_press">最初の装置起動でスタート (第1打点でタイマー開始)</option>
+                        <option value="absolute">実時刻同期スタート (絶対時間)</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="group-absolute-start" style="display: none;">
+                    <label for="absolute-start-time">開始指定時刻 (HH:MM:SS)</label>
+                    <input type="text" class="form-control text-mono" id="absolute-start-time" value="23:45:00" placeholder="19:30:00">
+                </div>
+
+                <!-- Device activation selector in sidebar -->
+                <div class="form-group">
+                    <label>稼働させる装置</label>
+                    <div class="device-checkbox-container">
+                        <label class="device-checkbox-item">
+                            <input type="checkbox" id="device-active-A" checked onchange="toggleDeviceActive('A')">
+                            <span class="device-badge-dot badge-dot-A"></span>
+                            <span>装置A [ A ]</span>
+                        </label>
+                        <label class="device-checkbox-item">
+                            <input type="checkbox" id="device-active-B" checked onchange="toggleDeviceActive('B')">
+                            <span class="device-badge-dot badge-dot-B"></span>
+                            <span>装置B [ S ]</span>
+                        </label>
+                        <label class="device-checkbox-item">
+                            <input type="checkbox" id="device-active-C" checked onchange="toggleDeviceActive('C')">
+                            <span class="device-badge-dot badge-dot-C"></span>
+                            <span>装置C [ D ]</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Pattern Settings -->
+                <div class="form-group">
+                    <label for="seq-pattern">動作パターン</label>
+                    <select class="form-control" id="seq-pattern" onchange="togglePatternElements()">
+                        <option value="simultaneous">一斉起動 (すべての装置が同時に動作)</option>
+                        <option value="sequential">順次起動 (選択した順序で動作)</option>
+                    </select>
+                </div>
+
+                <!-- Sequential Order Selection (Only visible if Sequential chosen) -->
+                <div class="form-group" id="group-seq-order" style="display: none;">
+                    <label for="seq-order">起動順序</label>
+                    <select class="form-control" id="seq-order">
+                        <option value="A-B-C">装置A → 装置B → 装置C</option>
+                        <option value="B-C-A">装置B → 装置C → 装置A</option>
+                        <option value="C-A-B">装置C → 装置A → 装置B</option>
+                        <option value="A-C-B">装置A → 装置C → 装置B</option>
+                        <option value="C-B-A">装置C → 装置B → 装置A</option>
+                        <option value="B-A-C">装置B → 装置A → 装置C</option>
+                    </select>
+                </div>
+
+                <!-- Rounds Count -->
+                <div class="form-group">
+                    <label for="seq-rounds">繰り返す回数 (回)</label>
+                    <input type="number" class="form-control text-mono" id="seq-rounds" value="5" min="1" max="100">
+                </div>
+
+                <!-- Dynamic Interval Input -->
+                <div class="form-group">
+                    <label id="interval-label" for="seq-interval">起動間隔 (秒)</label>
+                    <input type="number" step="0.5" class="form-control text-mono" id="seq-interval" value="10.0" min="0.5">
+                </div>
+
+                <!-- Warnings Settings (Simplified) -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="ready-threshold">準備(緑) 秒前</label>
+                        <input type="number" class="form-control text-mono" id="ready-threshold" value="15" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="imminent-threshold">直前(赤) 秒前</label>
+                        <input type="number" class="form-control text-mono" id="imminent-threshold" value="5" min="1">
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Main Workspace -->
+        <div class="main-workspace">
+            
+            <!-- Actions -->
+            <div class="main-control-panel glass-panel">
+                <button class="btn-action btn-start" id="btn-start" onclick="startSequence()">
+                    <svg style="width:20px;height:20px" viewBox="0 0 24 24"><path fill="currentColor" d="M8,5.14V19.14L19,12.14L8,5.14Z" /></svg>
+                    <span>開始</span>
+                </button>
+                <button class="btn-action btn-stop" id="btn-stop" onclick="stopSequence(false)" disabled>
+                    <svg style="width:20px;height:20px" viewBox="0 0 24 24"><path fill="currentColor" d="M18,18H6V6H18V18Z" /></svg>
+                    <span>強制停止</span>
+                </button>
+                <button class="btn-action btn-reset" id="btn-reset" onclick="resetAll()">
+                    <svg style="width:20px;height:20px" viewBox="0 0 24 24"><path fill="currentColor" d="M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z" /></svg>
+                    <span>リセット</span>
+                </button>
+            </div>
+
+            <!-- Enhanced Timeline Visualizer -->
+            <div class="timeline-container glass-panel">
+                <div class="timeline-header">
+                    <span class="timeline-title">タイムライン（起動スケジュール表示）</span>
+                    <span style="font-size:0.75rem; color:var(--text-secondary);">
+                        縦軸に装置レーンを明示 | ○:計画 | ●:実績打点 | 灰×:期限切れ
+                    </span>
+                </div>
+                <canvas id="timeline-canvas"></canvas>
+            </div>
+
+            <!-- Operation Pads -->
+            <div class="operation-pads">
+                <!-- Pad ALL (一斉起動時用、初期非表示) -->
+                <div class="pad-card" id="pad-card-ALL" style="grid-column: 1 / -1; display: none;">
+                    <div class="pad-header" style="border-left: 4px solid var(--color-primary);">
+                        <span class="pad-name" id="pad-name-ALL">一斉起動 (全装置)</span>
+                        <span class="pad-key-sub" id="pad-key-sub-ALL" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">[Spaceキー / タッチ]</span>
+                    </div>
+                    <button class="pad-btn" id="pad-btn-ALL" type="button" style="padding: 2.5rem 1rem;">
+                        <span class="pad-progress-large text-mono" id="pad-progress-large-ALL">0 / 0</span>
+                        <div class="pad-target-info" id="pad-target-ALL">NEXT: --</div>
+                        <div class="pad-countdown text-mono" id="pad-countdown-ALL" style="font-size: 2.5rem;">--.-</div>
+                    </button>
+                </div>
+
+                <!-- Pad A -->
+                <div class="pad-card" id="pad-card-A">
+                    <div class="pad-header" style="border-left: 4px solid #3b82f6;">
+                        <span class="pad-name" id="pad-name-A">装置 A</span>
+                        <span class="pad-key-sub" id="pad-key-sub-A" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">[Aキー]</span>
+                    </div>
+                    <button class="pad-btn" id="pad-btn-A" type="button">
+                        <span class="pad-progress-large text-mono" id="pad-progress-large-A">0 / 0</span>
+                        <div class="pad-target-info" id="pad-target-A">NEXT: --</div>
+                        <div class="pad-countdown text-mono" id="pad-countdown-A">--.-</div>
+                    </button>
+                </div>
+
+                <!-- Pad B -->
+                <div class="pad-card" id="pad-card-B">
+                    <div class="pad-header" style="border-left: 4px solid #10b981;">
+                        <span class="pad-name" id="pad-name-B">装置 B</span>
+                        <span class="pad-key-sub" id="pad-key-sub-B" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">[Sキー]</span>
+                    </div>
+                    <button class="pad-btn" id="pad-btn-B" type="button">
+                        <span class="pad-progress-large text-mono" id="pad-progress-large-B">0 / 0</span>
+                        <div class="pad-target-info" id="pad-target-B">NEXT: --</div>
+                        <div class="pad-countdown text-mono" id="pad-countdown-B">--.-</div>
+                    </button>
+                </div>
+
+                <!-- Pad C -->
+                <div class="pad-card" id="pad-card-C">
+                    <div class="pad-header" style="border-left: 4px solid #f59e0b;">
+                        <span class="pad-name" id="pad-name-C">装置 C</span>
+                        <span class="pad-key-sub" id="pad-key-sub-C" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">[Dキー]</span>
+                    </div>
+                    <button class="pad-btn" id="pad-btn-C" type="button">
+                        <span class="pad-progress-large text-mono" id="pad-progress-large-C">0 / 0</span>
+                        <div class="pad-target-info" id="pad-target-C">NEXT: --</div>
+                        <div class="pad-countdown text-mono" id="pad-countdown-C">--.-</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Logs and analysis -->
+            <div class="glass-panel logs-section">
+                <div class="logs-header">
+                    <h2 class="logs-title">
+                        <svg style="width:18px;height:18px" viewBox="0 0 24 24"><path fill="currentColor" d="M13,9H11V7H13M13,17H11V11H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z" /></svg>
+                        実績ログ (ミリ秒ズレ測定)
+                    </h2>
+                    <div class="logs-actions">
+                        <button class="btn-sm" onclick="exportLogsCSV()">CSVエクスポート</button>
+                        <button class="btn-sm" onclick="clearLogs()">ログ消去</button>
+                    </div>
+                </div>
+                
+                <div class="logs-table-wrapper">
+                    <table class="logs-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 50px;">No.</th>
+                                <th style="width: 140px;">時間</th>
+                                <th style="width: 80px;">装置</th>
+                                <th style="width: 100px;">計画(秒)</th>
+                                <th style="width: 100px;">実績(秒)</th>
+                                <th style="width: 110px;">差分 (ズレ)</th>
+                                <th>判定</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logs-tbody">
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">打点データはありません</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Simulation Helper -->
+            <div class="glass-panel simulation-card" style="margin-top: 1.5rem;">
+                <h3 style="font-size: 0.875rem; font-weight: 600; color: var(--color-warning); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                    💡 テスト検証モード
+                </h3>
+                <p style="font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4; margin-bottom: 0.75rem;">
+                    「開始」を押してから「テスト自動打点」をクリックすると、実際のオペレーター打点をシミュレートし、ログを出力します。
+                </p>
+                <button class="btn-sm" id="btn-sim" onclick="toggleSimMode()">テスト自動打点 開始</button>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- JavaScript Sequencer Core -->
+    <script>
+        // Default Configuration (Simplified)
+        const DEFAULTS = {
+            startMode: 'manual',
+            absoluteStartTimeStr: '23:45:00',
+            pattern: 'simultaneous',
+            seqOrder: 'A-B-C',
+            rounds: 5,
+            intervalSec: 10.0,
+            stepSec: 3.0,
+            readyThreshold: 15,
+            imminentThreshold: 5,
+            offsetMs: 0,
+            devices: {
+                A: { active: true },
+                B: { active: true },
+                C: { active: true }
+            }
+        };
+
+        // Application State
+        let state = {
+            running: false,
+            armed: false,
+            armedFirstPress: false,
+            startTimeMs: 0,
+            elapsedTime: 0,
+            offsetMs: 0,
+            startMode: 'manual',
+            absoluteStartTimeStr: '23:45:00',
+            pattern: 'simultaneous',
+            seqOrder: 'A-B-C',
+            rounds: 5,
+            intervalSec: 10.0,
+            stepSec: 3.0,
+            readyThreshold: 15,
+            imminentThreshold: 5,
+            devices: {
+                A: { active: true, targets: [] },
+                B: { active: true, targets: [] },
+                C: { active: true, targets: [] }
+            },
+            logs: [],
+            lastPressTimes: { A: 0, B: 0, C: 0 }
+        };
+
+        // Simulation variables
+        let simActive = false;
+        let simIntervalId = null;
+
+        // UI Canvas variables
+        const canvas = document.getElementById('timeline-canvas');
+        const ctx = canvas.getContext('2d');
+        const pixelsPerSecond = 40; 
+        const DEBOUNCE_TIME = 200; 
+
+        // Audio cues
+        let audioCtx = null;
+        function playBeep(freq, duration) {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.frequency.value = freq;
+                osc.type = 'sine';
+                
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration / 1000);
+                
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + duration / 1000);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // Initialize App
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSettings();
+            
+            // Set initial startTimeMs for absolute start if loaded
+            if (state.startMode === 'absolute') {
+                const targetMs = getAbsoluteTimeMs(state.absoluteStartTimeStr);
+                if (targetMs) state.startTimeMs = targetMs;
+            }
+            initializeActiveTargets();
+
+            setupPads();
+            setupKeyboard();
+            setupTimelineResize();
+
+            // Set up live reloading for settings inputs
+            const inputsToWatch = [
+                'start-mode', 'absolute-start-time', 'seq-pattern', 
+                'seq-order', 'seq-rounds', 'seq-interval',
+                'ready-threshold', 'imminent-threshold'
+            ];
+            inputsToWatch.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', saveSettings);
+                    el.addEventListener('change', saveSettings);
+                }
+            });
+            
+            requestAnimationFrame(tick);
+        });
+
+        // Setup pads
+        function setupPads() {
+            const keys = ['A', 'B', 'C', 'ALL'];
+            keys.forEach(key => {
+                const padBtn = document.getElementById(`pad-btn-${key}`);
+                if (!padBtn) return;
+                
+                const triggerHit = (e) => {
+                    e.preventDefault(); 
+                    if (state.running || state.armedFirstPress) {
+                        recordHit(key);
+                    }
+                };
+                
+                padBtn.addEventListener('touchstart', triggerHit, { passive: false });
+                padBtn.addEventListener('mousedown', (e) => {
+                    if (e.button === 0) { 
+                        if (state.running || state.armedFirstPress) {
+                            recordHit(key);
+                        }
+                    }
+                });
+            });
+        }
+
+        // Keyboard handler
+        function setupKeyboard() {
+            window.addEventListener('keydown', (e) => {
+                if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT') {
+                    return;
+                }
+                if (e.repeat) return;
+
+                const key = e.key.toUpperCase();
+                
+                // ALL hit with Space key
+                if (e.key === ' ' || e.code === 'Space') {
+                    if (state.pattern === 'simultaneous' && (state.running || state.armedFirstPress)) {
+                        e.preventDefault();
+                        recordHit('ALL');
+                    }
+                }
+                
+                if (key === 'A' || key === 'S' || key === 'D') {
+                    let devKey = 'A';
+                    if (key === 'S') devKey = 'B';
+                    if (key === 'D') devKey = 'C';
+                    
+                    if ((state.running || state.armedFirstPress) && state.devices[devKey].active) {
+                        e.preventDefault();
+                        recordHit(devKey);
+                    }
+                }
+            });
+        }
+
+        // Canvas resize
+        function setupTimelineResize() {
+            const resizeCanvas = () => {
+                const rect = canvas.getBoundingClientRect();
+                canvas.width = rect.width * window.devicePixelRatio;
+                canvas.height = rect.height * window.devicePixelRatio;
+                ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            };
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+        }
+
+        // LocalStorage Settings Load/Save
+        function saveSettings() {
+            const roundsVal = parseInt(document.getElementById('seq-rounds').value, 10);
+            const intervalVal = parseFloat(document.getElementById('seq-interval').value);
+            const readyVal = parseInt(document.getElementById('ready-threshold').value, 10);
+            const imminentVal = parseInt(document.getElementById('imminent-threshold').value, 10);
+
+            state.rounds = isNaN(roundsVal) ? DEFAULTS.rounds : roundsVal;
+            state.readyThreshold = isNaN(readyVal) ? DEFAULTS.readyThreshold : readyVal;
+            state.imminentThreshold = isNaN(imminentVal) ? DEFAULTS.imminentThreshold : imminentVal;
+            
+            const pattern = document.getElementById('seq-pattern').value;
+            if (pattern === 'simultaneous') {
+                state.intervalSec = isNaN(intervalVal) ? DEFAULTS.intervalSec : intervalVal;
+            } else {
+                state.stepSec = isNaN(intervalVal) ? DEFAULTS.stepSec : intervalVal;
+            }
+
+            const settingsToSave = {
+                startMode: document.getElementById('start-mode').value,
+                absoluteStartTimeStr: document.getElementById('absolute-start-time').value,
+                pattern: pattern,
+                seqOrder: document.getElementById('seq-order').value,
+                rounds: state.rounds,
+                intervalSec: state.intervalSec,
+                stepSec: state.stepSec,
+                readyThreshold: state.readyThreshold,
+                imminentThreshold: state.imminentThreshold,
+                offsetMs: state.offsetMs,
+                devices: {
+                    A: { active: document.getElementById('device-active-A').checked },
+                    B: { active: document.getElementById('device-active-B').checked },
+                    C: { active: document.getElementById('device-active-C').checked }
+                }
+            };
+            
+            localStorage.setItem('simplified_sequencer_settings', JSON.stringify(settingsToSave));
+
+            // Dynamically rebuild target plans when config is edited in idle state
+            if (!state.running && !state.armed) {
+                if (settingsToSave.startMode === 'absolute') {
+                    const targetMs = getAbsoluteTimeMs(settingsToSave.absoluteStartTimeStr);
+                    if (targetMs) state.startTimeMs = targetMs;
+                }
+                initializeActiveTargets();
+            }
+        }
+
+        function loadSettings() {
+            try {
+                const stored = localStorage.getItem('simplified_sequencer_settings');
+                let data = stored ? JSON.parse(stored) : DEFAULTS;
+                
+                document.getElementById('start-mode').value = data.startMode || DEFAULTS.startMode;
+                document.getElementById('absolute-start-time').value = data.absoluteStartTimeStr || DEFAULTS.absoluteStartTimeStr;
+                document.getElementById('seq-pattern').value = data.pattern || DEFAULTS.pattern;
+                document.getElementById('seq-order').value = data.seqOrder || DEFAULTS.seqOrder;
+                document.getElementById('seq-rounds').value = data.rounds !== undefined ? data.rounds : DEFAULTS.rounds;
+                
+                state.intervalSec = data.intervalSec !== undefined ? data.intervalSec : DEFAULTS.intervalSec;
+                state.stepSec = data.stepSec !== undefined ? data.stepSec : DEFAULTS.stepSec;
+                
+                document.getElementById('ready-threshold').value = data.readyThreshold !== undefined ? data.readyThreshold : DEFAULTS.readyThreshold;
+                document.getElementById('imminent-threshold').value = data.imminentThreshold !== undefined ? data.imminentThreshold : DEFAULTS.imminentThreshold;
+                
+                state.offsetMs = data.offsetMs || 0;
+                document.getElementById('offset-input').value = (state.offsetMs / 1000).toFixed(1);
+
+                const keys = ['A', 'B', 'C'];
+                keys.forEach(key => {
+                    const devData = data.devices && data.devices[key] ? data.devices[key] : DEFAULTS.devices[key];
+                    document.getElementById(`device-active-${key}`).checked = devData.active;
+                    toggleDeviceActive(key);
+                });
+
+                toggleStartModeElements();
+                togglePatternElements();
+                updatePadVisibility();
+            } catch (e) {
+                console.error("Error loading settings:", e);
+            }
+        }
+
+        function resetAll() {
+            if (state.running) {
+                stopSequence(false);
+            }
+            localStorage.removeItem('simplified_sequencer_settings');
+            loadSettings();
+            state.logs = [];
+            updateLogsTable();
+            logSystemMessage("すべての設定をリセットしました。");
+        }
+
+        // Toggle UI controls based on Start Mode selection
+        function toggleStartModeElements() {
+            const mode = document.getElementById('start-mode').value;
+            const absoluteRow = document.getElementById('group-absolute-start');
+            const startBtn = document.getElementById('btn-start');
+            
+            if (mode === 'absolute') {
+                absoluteRow.style.display = 'block';
+                startBtn.querySelector('span').innerText = '実時刻同期 待機';
+                document.getElementById('clock-main-label').innerText = '現在時刻 (同期補正値)';
+            } else if (mode === 'first_press') {
+                absoluteRow.style.display = 'none';
+                startBtn.querySelector('span').innerText = '打点起動 待機';
+                document.getElementById('clock-main-label').innerText = '経過時間 (打点基準)';
+            } else {
+                absoluteRow.style.display = 'none';
+                startBtn.querySelector('span').innerText = '開始 (相対)';
+                document.getElementById('clock-main-label').innerText = '経過時間 (基準0)';
+            }
+            saveSettings();
+        }
+
+        // Toggle UI controls based on Pattern Selection
+        function togglePatternElements() {
+            const pattern = document.getElementById('seq-pattern').value;
+            const orderRow = document.getElementById('group-seq-order');
+            const label = document.getElementById('interval-label');
+            const valInput = document.getElementById('seq-interval');
+            
+            if (pattern === 'simultaneous') {
+                orderRow.style.display = 'none';
+                label.innerText = '起動間隔 (秒)';
+                valInput.value = state.intervalSec;
+            } else {
+                orderRow.style.display = 'block';
+                label.innerText = 'ステップ間隔 (秒)';
+                valInput.value = state.stepSec;
+            }
+            saveSettings();
+            updatePadVisibility();
+        }
+
+        // Toggle Device configurations
+        function toggleDeviceActive(key) {
+            const active = document.getElementById(`device-active-${key}`).checked;
+            state.devices[key].active = active; 
+            const pad = document.getElementById(`pad-card-${key}`);
+            
+            if (active) {
+                pad.classList.remove('disabled');
+            } else {
+                pad.classList.add('disabled');
+            }
+            saveSettings();
+            updatePadVisibility();
+        }
+
+        // Show/Hide pads based on simultaneous/sequential patterns
+        function updatePadVisibility() {
+            const pattern = document.getElementById('seq-pattern').value;
+            const padALL = document.getElementById('pad-card-ALL');
+            const padA = document.getElementById('pad-card-A');
+            const padB = document.getElementById('pad-card-B');
+            const padC = document.getElementById('pad-card-C');
+            
+            if (!padALL || !padA || !padB || !padC) return;
+            
+            if (pattern === 'simultaneous') {
+                padALL.style.display = 'block';
+                padA.style.display = 'none';
+                padB.style.display = 'none';
+                padC.style.display = 'none';
+            } else {
+                padALL.style.display = 'none';
+                
+                // Show/Hide depending on checked status
+                const activeA = document.getElementById('device-active-A').checked;
+                const activeB = document.getElementById('device-active-B').checked;
+                const activeC = document.getElementById('device-active-C').checked;
+                
+                padA.style.display = activeA ? 'block' : 'none';
+                padB.style.display = activeB ? 'block' : 'none';
+                padC.style.display = activeC ? 'block' : 'none';
+            }
+        }
+
+        // Offset Increments/Decrements
+        function adjustOffset(sec) {
+            state.offsetMs += sec * 1000;
+            document.getElementById('offset-input').value = (state.offsetMs / 1000).toFixed(1);
+            saveSettings();
+        }
+
+        function setOffsetDirectly(val) {
+            const parsed = parseFloat(val);
+            if (!isNaN(parsed)) {
+                state.offsetMs = parsed * 1000;
+                saveSettings();
+            }
+        }
+
+        // Time helpers
+        function getAbsoluteTimeMs(timeStr) {
+            const parts = timeStr.trim().split(':');
+            if (parts.length < 2) return null;
+            const hours = parseInt(parts[0], 10);
+            const minutes = parseInt(parts[1], 10);
+            const seconds = parts.length > 2 ? parseFloat(parts[2]) : 0.0;
+            
+            if (isNaN(hours) || isNaN(minutes) || isNaN(seconds)) return null;
+            
+            const d = new Date();
+            d.setHours(hours);
+            d.setMinutes(minutes);
+            d.setSeconds(Math.floor(seconds));
+            d.setMilliseconds(Math.round((seconds % 1) * 1000));
+            return d.getTime();
+        }
+
+        function formatTimeHMSf(ms) {
+            const d = new Date(ms);
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            const ss = String(d.getSeconds()).padStart(2, '0');
+            const f_ms = String(d.getMilliseconds()).padStart(3, '0');
+            return `${hh}:${mm}:${ss}.${f_ms}`;
+        }
+
+        function formatDurationMSf(ms) {
+            const absoluteMs = Math.abs(ms);
+            const totalSec = Math.floor(absoluteMs / 1000);
+            const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
+            const sec = String(totalSec % 60).padStart(2, '0');
+            const f_ms = String(absoluteMs % 1000).padStart(3, '0');
+            const sign = ms < 0 ? "-" : "";
+            return `${sign}${min}:${sec}.${f_ms}`;
+        }
+
+        // Simplified Auto generation of targets
+        function initializeActiveTargets() {
+            state.startMode = document.getElementById('start-mode').value;
+            state.pattern = document.getElementById('seq-pattern').value;
+            state.seqOrder = document.getElementById('seq-order').value;
+            state.rounds = parseInt(document.getElementById('seq-rounds').value, 10) || DEFAULTS.rounds;
+            state.readyThreshold = parseInt(document.getElementById('ready-threshold').value, 10) || DEFAULTS.readyThreshold;
+            state.imminentThreshold = parseInt(document.getElementById('imminent-threshold').value, 10) || DEFAULTS.imminentThreshold;
+
+            const intervalInputVal = parseFloat(document.getElementById('seq-interval').value);
+            if (state.pattern === 'simultaneous') {
+                state.intervalSec = isNaN(intervalInputVal) ? DEFAULTS.intervalSec : intervalInputVal;
+            } else {
+                state.stepSec = isNaN(intervalInputVal) ? DEFAULTS.stepSec : intervalInputVal;
+            }
+
+            const keys = ['A', 'B', 'C'];
+            keys.forEach(key => {
+                state.devices[key].active = document.getElementById(`device-active-${key}`).checked;
+                state.devices[key].targets = [];
+            });
+
+            const useZeroStart = (state.startMode === 'first_press');
+
+            // 1. Simultaneous Startup Pattern
+            if (state.pattern === 'simultaneous') {
+                keys.forEach(key => {
+                    const dev = state.devices[key];
+                    if (!dev.active) return;
+
+                    for (let r = 1; r <= state.rounds; r++) {
+                        const sec = useZeroStart ? (r - 1) * state.intervalSec : r * state.intervalSec;
+                        dev.targets.push(createTargetObject(r, sec));
+                    }
+                });
+            } 
+            // 2. Sequential (Cascade) Startup Pattern
+            else {
+                // Parse chosen sequence starting order, e.g., 'B-C-A' -> ['B', 'C', 'A']
+                const orderArr = state.seqOrder.split('-');
+                
+                // Skip inactive devices from the cascade list
+                const activeCycleList = orderArr.filter(key => state.devices[key].active);
+                
+                if (activeCycleList.length > 0) {
+                    const totalSteps = state.rounds * activeCycleList.length;
+                    for (let step = 1; step <= totalSteps; step++) {
+                        const idx = (step - 1) % activeCycleList.length;
+                        const devKey = activeCycleList[idx];
+                        const sec = useZeroStart ? (step - 1) * state.stepSec : step * state.stepSec;
+                        
+                        state.devices[devKey].targets.push(
+                            createTargetObject(state.devices[devKey].targets.length + 1, sec)
+                        );
+                    }
+                }
+            }
+        }
+
+        function createTargetObject(idx, sec) {
+            return {
+                index: idx,
+                seconds: sec,
+                hit: false,
+                missed: false,
+                hitTime: null,
+                deviation: null,
+                beepTriggeredReady: false,
+                beepTriggeredImminent: false,
+                beepTriggeredHit: false
+            };
+        }
+
+        // START SEQUENCER
+        function startSequence() {
+            if (state.running || state.armed || state.armedFirstPress) return;
+
+            state.startMode = document.getElementById('start-mode').value;
+            saveSettings();
+
+            if (state.startMode === 'absolute') {
+                state.absoluteStartTimeStr = document.getElementById('absolute-start-time').value;
+                const syncNow = Date.now() + state.offsetMs;
+                let targetMs = getAbsoluteTimeMs(state.absoluteStartTimeStr);
+                
+                if (!targetMs) {
+                    alert("開始指定時刻の形式を HH:MM:SS で入力してください。");
+                    return;
+                }
+                
+                if (targetMs < syncNow - 5000) {
+                    targetMs += 24 * 60 * 60 * 1000;
+                    logSystemMessage(`開始指定時刻は過去のため、翌日の同期起動待機に入ります: ${new Date(targetMs).toLocaleDateString()} ${state.absoluteStartTimeStr}`);
+                } else {
+                    logSystemMessage(`同期起動待機に入ります。開始予定: ${state.absoluteStartTimeStr}`);
+                }
+
+                state.startTimeMs = targetMs;
+                state.armed = true;
+                
+                document.getElementById('btn-start').disabled = true;
+                document.getElementById('btn-start').querySelector('span').innerText = '待機中';
+                document.getElementById('btn-stop').disabled = false;
+            } else if (state.startMode === 'first_press') {
+                state.startTimeMs = 0;
+                state.running = false;
+                state.armed = false;
+                state.armedFirstPress = true;
+                state.elapsedTime = 0;
+                
+                initializeActiveTargets();
+                
+                document.getElementById('btn-start').disabled = true;
+                document.getElementById('btn-start').querySelector('span').innerText = '打点待ち...';
+                document.getElementById('btn-stop').disabled = false;
+                logSystemMessage("第1打点起動モードに入りました。先頭装置のキーまたはパッドを押すと開始します。");
+            } else {
+                state.startTimeMs = Date.now();
+                state.running = true;
+                state.armed = false;
+                
+                initializeActiveTargets();
+                
+                document.getElementById('btn-start').disabled = true;
+                document.getElementById('btn-start').querySelector('span').innerText = '稼働中';
+                document.getElementById('btn-stop').disabled = false;
+                logSystemMessage("手動シーケンスを開始しました。");
+            }
+        }
+
+        // STOP SEQUENCER
+        function stopSequence(cleanFinish = false) {
+            if (!state.running && !state.armed && !state.armedFirstPress) return;
+
+            state.running = false;
+            state.armed = false;
+            state.armedFirstPress = false;
+            
+            document.getElementById('btn-start').disabled = false;
+            document.getElementById('btn-stop').disabled = true;
+
+            if (simActive) {
+                toggleSimMode();
+            }
+
+            if (cleanFinish) {
+                logSystemMessage("すべての起動シーケンスが完了しました。");
+                playBeep(1200, 500);
+            } else {
+                logSystemMessage("シーケンスを強制停止しました。");
+            }
+
+            toggleStartModeElements();
+
+            const keys = ['A', 'B', 'C'];
+            keys.forEach(key => {
+                const pad = document.getElementById(`pad-card-${key}`);
+                pad.classList.remove('state-ready', 'state-imminent');
+                document.getElementById(`pad-countdown-${key}`).innerText = '--.-';
+                document.getElementById(`pad-target-${key}`).innerText = 'NEXT: --';
+            });
+        }
+
+        // Ticking loop
+        function tick() {
+            const nowRealMs = Date.now();
+            const nowSyncMs = nowRealMs + state.offsetMs;
+            
+            document.getElementById('clock-system').innerText = formatTimeHMSf(nowRealMs);
+            
+            if (state.startMode === 'manual' || state.startMode === 'first_press') {
+                if (state.running) {
+                    document.getElementById('clock-sync').innerText = formatDurationMSf(state.elapsedTime);
+                } else {
+                    document.getElementById('clock-sync').innerText = '00:00.000';
+                }
+            } else {
+                document.getElementById('clock-sync').innerText = formatTimeHMSf(nowSyncMs);
+            }
+
+            if (state.armed) {
+                const timeToStart = state.startTimeMs - nowSyncMs;
+                if (timeToStart <= 0) {
+                    state.running = true;
+                    state.armed = false;
+                    state.startTimeMs = state.startTimeMs; 
+                    state.elapsedTime = nowSyncMs - state.startTimeMs;
+                    initializeActiveTargets();
+                    document.getElementById('btn-start').querySelector('span').innerText = '稼働中';
+                    logSystemMessage("同期時刻に達したため、シーケンスを自動開始しました。");
+                } else {
+                    document.getElementById('btn-start').querySelector('span').innerText = `待機中 (${(timeToStart/1000).toFixed(1)}s)`;
+                }
+            }
+
+            if (state.running) {
+                if (state.startMode === 'absolute') {
+                    state.elapsedTime = nowSyncMs - state.startTimeMs;
+                } else {
+                    state.elapsedTime = nowRealMs - state.startTimeMs;
+                }
+
+                const elapsedSeconds = state.elapsedTime / 1000;
+                
+                // 1. Check Auto-misses
+                for (let key in state.devices) {
+                    const dev = state.devices[key];
+                    if (!dev.active) continue;
+
+                    dev.targets.forEach(t => {
+                        if (!t.hit && !t.missed && elapsedSeconds > t.seconds + 2.0) {
+                            t.missed = true;
+                            logMissedHit(key, t);
+                        }
+                    });
+                }
+
+                // 2. Warnings
+                updateTimingGuidance(elapsedSeconds);
+
+                // 3. Render Canvas
+                drawTimeline(elapsedSeconds);
+
+                // 4. Check ending conditions
+                checkEndConditions();
+            } else if (state.armedFirstPress) {
+                state.elapsedTime = 0;
+                updateTimingGuidance(0.0);
+                drawTimeline(0.0);
+            } else {
+                drawTimeline(0.0);
+            }
+
+            requestAnimationFrame(tick);
+        }
+
+        // Check ending
+        function checkEndConditions() {
+            let activeLanes = Object.values(state.devices).filter(d => d.active);
+            if (activeLanes.length === 0) {
+                stopSequence(true);
+                return;
+            }
+
+            let allDone = activeLanes.every(dev => {
+                return dev.targets.every(t => t.hit || t.missed);
+            });
+            if (allDone) {
+                stopSequence(true);
+            }
+        }
+
+        // Guidance & warning ticks
+        function updateTimingGuidance(elapsedSeconds) {
+            // If simultaneous pattern, update Pad ALL representation
+            if (state.pattern === 'simultaneous') {
+                const padALL = document.getElementById('pad-card-ALL');
+                const progressEl = document.getElementById('pad-progress-large-ALL');
+                const countdownEl = document.getElementById('pad-countdown-ALL');
+                const targetInfoEl = document.getElementById('pad-target-ALL');
+                
+                const activeLanes = Object.values(state.devices).filter(d => d.active);
+                if (activeLanes.length > 0) {
+                    const repDev = activeLanes[0];
+                    const completedCount = repDev.targets.filter(t => t.hit || t.missed).length;
+                    const totalCount = repDev.targets.length;
+                    
+                    progressEl.innerText = `${completedCount} / ${totalCount}`;
+                    
+                    const nextTarget = repDev.targets.find(t => !t.hit && !t.missed);
+                    if (!nextTarget) {
+                        padALL.classList.remove('state-ready', 'state-imminent');
+                        countdownEl.innerText = '完了';
+                        targetInfoEl.innerText = 'NEXT:なし';
+                    } else {
+                        const remaining = nextTarget.seconds - elapsedSeconds;
+                        
+                        if (state.armedFirstPress) {
+                            padALL.classList.remove('state-imminent');
+                            padALL.classList.add('state-ready');
+                            countdownEl.innerText = '起動';
+                            targetInfoEl.innerText = '押して開始 (0.0s)';
+                        } else {
+                            countdownEl.innerText = remaining.toFixed(1) + 's';
+                            targetInfoEl.innerText = `NEXT: ${nextTarget.seconds.toFixed(1)}s (#${nextTarget.index})`;
+                            
+                            if (remaining <= state.imminentThreshold) {
+                                padALL.classList.remove('state-ready');
+                                padALL.classList.add('state-imminent');
+                                
+                                if (!nextTarget.beepTriggeredImminent && Math.floor(remaining) <= state.imminentThreshold && Math.floor(remaining) > 0) {
+                                    nextTarget.beepTriggeredImminent = true;
+                                    playBeep(900, 80);
+                                }
+                            } 
+                            else if (remaining <= state.readyThreshold) {
+                                padALL.classList.remove('state-imminent');
+                                padALL.classList.add('state-ready');
+                                
+                                if (!nextTarget.beepTriggeredReady) {
+                                    nextTarget.beepTriggeredReady = true;
+                                    playBeep(600, 150);
+                                }
+                            } 
+                            else {
+                                padALL.classList.remove('state-ready', 'state-imminent');
+                            }
+                            
+                            if (remaining <= 0 && !nextTarget.beepTriggeredHit) {
+                                nextTarget.beepTriggeredHit = true;
+                                playBeep(1400, 250);
+                            }
+                        }
+                    }
+                }
+                return; // skip individual pads
+            }
+
+            const keys = ['A', 'B', 'C'];
+
+            // Find leader key if armed for first press
+            let firstPressLeader = null;
+            if (state.armedFirstPress) {
+                if (state.pattern === 'sequential') {
+                    const orderArr = state.seqOrder.split('-');
+                    const activeCycleList = orderArr.filter(k => state.devices[k].active);
+                    if (activeCycleList.length > 0) firstPressLeader = activeCycleList[0];
+                } else {
+                    firstPressLeader = 'ANY';
+                }
+            }
+
+            keys.forEach(key => {
+                const dev = state.devices[key];
+                const pad = document.getElementById(`pad-card-${key}`);
+                const countdownEl = document.getElementById(`pad-countdown-${key}`);
+                const targetInfoEl = document.getElementById(`pad-target-${key}`);
+                const progressEl = document.getElementById(`pad-progress-large-${key}`);
+
+                if (!dev.active) return;
+
+                // Dynamically update device order name
+                let orderLabel = "";
+                if (state.pattern === 'sequential') {
+                    const orderArr = state.seqOrder.split('-');
+                    const activeCycleList = orderArr.filter(k => state.devices[k].active);
+                    const idx = activeCycleList.indexOf(key);
+                    if (idx !== -1) {
+                        orderLabel = `${idx + 1}番: 装置 ${key}`;
+                    } else {
+                        orderLabel = `装置 ${key}`;
+                    }
+                } else {
+                    const idx = keys.indexOf(key);
+                    orderLabel = `${idx + 1}番: 装置 ${key}`;
+                }
+                const nameEl = document.getElementById(`pad-name-${key}`);
+                if (nameEl) nameEl.innerText = orderLabel;
+
+                const completedCount = dev.targets.filter(t => t.hit || t.missed).length;
+                progressEl.innerText = `${completedCount} / ${dev.targets.length}`;
+
+                const nextTarget = dev.targets.find(t => !t.hit && !t.missed);
+                if (!nextTarget) {
+                    pad.classList.remove('state-ready', 'state-imminent');
+                    countdownEl.innerText = '完了';
+                    targetInfoEl.innerText = 'NEXT:なし';
+                    return;
+                }
+
+                const remaining = nextTarget.seconds - elapsedSeconds;
+
+                // Customize display for armedFirstPress waiting state
+                if (state.armedFirstPress) {
+                    if (firstPressLeader === 'ANY' || firstPressLeader === key) {
+                        pad.classList.remove('state-imminent');
+                        pad.classList.add('state-ready');
+                        countdownEl.innerText = '起動';
+                        targetInfoEl.innerText = '押して開始 (0.0s)';
+                        return;
+                    } else {
+                        pad.classList.remove('state-ready', 'state-imminent');
+                        countdownEl.innerText = `${nextTarget.seconds.toFixed(1)}s`;
+                        targetInfoEl.innerText = '起動待ち...';
+                        return;
+                    }
+                }
+
+                countdownEl.innerText = remaining.toFixed(1) + 's';
+                targetInfoEl.innerText = `NEXT: ${nextTarget.seconds.toFixed(1)}s (#${nextTarget.index})`;
+
+                if (remaining <= state.imminentThreshold) {
+                    pad.classList.remove('state-ready');
+                    pad.classList.add('state-imminent');
+                    
+                    if (!nextTarget.beepTriggeredImminent && Math.floor(remaining) <= state.imminentThreshold && Math.floor(remaining) > 0) {
+                        nextTarget.beepTriggeredImminent = true;
+                        playBeep(900, 80); 
+                    }
+                } 
+                else if (remaining <= state.readyThreshold) {
+                    pad.classList.remove('state-imminent');
+                    pad.classList.add('state-ready');
+
+                    if (!nextTarget.beepTriggeredReady) {
+                        nextTarget.beepTriggeredReady = true;
+                        playBeep(600, 150);
+                    }
+                } 
+                else {
+                    pad.classList.remove('state-ready', 'state-imminent');
+                }
+
+                if (remaining <= 0 && !nextTarget.beepTriggeredHit) {
+                    nextTarget.beepTriggeredHit = true;
+                    playBeep(1400, 250); 
+                }
+            });
+        }
+
+        // Enhanced Canvas drawing with bright lane bands and large labels
+        function drawTimeline(elapsedSeconds) {
+            ctx.clearRect(0, 0, canvas.width / window.devicePixelRatio, canvas.height / window.devicePixelRatio);
+            
+            const w = canvas.width / window.devicePixelRatio;
+            const h = canvas.height / window.devicePixelRatio;
+
+            const paddingLeft = 140; // Increased left labels spacing for beginner clarity
+            const timelineWidth = w - paddingLeft;
+            
+            const playheadLeftRatio = 0.25;
+            let centerSec = elapsedSeconds;
+            let startSec = centerSec - (timelineWidth * playheadLeftRatio) / pixelsPerSecond;
+            if (startSec < 0) startSec = 0;
+            
+            const elapsedPixelOffset = startSec * pixelsPerSecond;
+
+            const keys = ['A', 'B', 'C'];
+            const laneHeight = (h - 30) / 3; 
+            
+            // Draw ticks grid
+            ctx.strokeStyle = 'rgba(55, 65, 81, 0.4)';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = 'rgba(156, 163, 175, 0.6)';
+            ctx.font = '10px JetBrains Mono';
+
+            const minSecOnScreen = Math.floor(startSec);
+            const maxSecOnScreen = Math.ceil(startSec + timelineWidth / pixelsPerSecond);
+            
+            for (let s = minSecOnScreen; s <= maxSecOnScreen; s++) {
+                if (s < 0) continue;
+                const sx = paddingLeft + (s * pixelsPerSecond) - elapsedPixelOffset;
+                if (sx < paddingLeft) continue;
+
+                ctx.beginPath();
+                ctx.moveTo(sx, 0);
+                ctx.lineTo(sx, h - 25);
+                ctx.stroke();
+
+                if (s % 5 === 0) {
+                    ctx.fillText(`${s}s`, sx - 8, h - 10);
+                }
+            }
+
+            // Alternating track colors for visual clarity
+            const trackColors = [
+                'rgba(59, 130, 246, 0.08)', // Dark Blue tint for A
+                'rgba(16, 185, 129, 0.05)', // Dark Green tint for B
+                'rgba(245, 158, 11, 0.05)'  // Dark Orange tint for C
+            ];
+
+            keys.forEach((key, index) => {
+                const dev = state.devices[key];
+                const laneY = index * laneHeight;
+
+                // Alternate band color background
+                if (dev.active) {
+                    ctx.fillStyle = trackColors[index];
+                } else {
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+                }
+                ctx.fillRect(paddingLeft, laneY, timelineWidth, laneHeight);
+
+                // Lane border lines
+                ctx.strokeStyle = 'rgba(55, 65, 81, 0.8)';
+                ctx.beginPath();
+                ctx.moveTo(paddingLeft, laneY + laneHeight);
+                ctx.lineTo(w, laneY + laneHeight);
+                ctx.stroke();
+
+                // Beginner labels (pinned left panel)
+                // Backfill label area with darker grey
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(0, laneY, paddingLeft, laneHeight);
+
+                // Highlighted text lane descriptor
+                ctx.fillStyle = dev.active ? 'var(--text-primary)' : 'var(--text-muted)';
+                if (dev.active) {
+                    ctx.font = 'bold 12px sans-serif';
+                    
+                    let orderLabel = "";
+                    if (state.pattern === 'sequential') {
+                        const orderArr = state.seqOrder.split('-');
+                        const activeCycleList = orderArr.filter(k => state.devices[k].active);
+                        const idx = activeCycleList.indexOf(key);
+                        if (idx !== -1) {
+                            orderLabel = `${idx + 1}番`;
+                        } else {
+                            orderLabel = `装置${key}`;
+                        }
+                    } else {
+                        const idx = keys.indexOf(key);
+                        orderLabel = `${idx + 1}番`;
+                    }
+                    
+                    const completedCount = dev.targets.filter(t => t.hit || t.missed).length;
+                    const totalCount = dev.targets.length;
+                    
+                    ctx.fillText(`【 ${orderLabel} 】`, 15, laneY + laneHeight / 2 + 4);
+                    
+                    // Display simplified progress "3 / 5" in a clean cyan label
+                    ctx.fillStyle = '#00f2fe';
+                    ctx.font = 'bold 14px var(--font-mono)';
+                    ctx.fillText(`${completedCount} / ${totalCount}`, 85, laneY + laneHeight / 2 + 4);
+                } else {
+                    ctx.font = 'bold 12px sans-serif';
+                    ctx.fillText(`【 非稼働 】`, 15, laneY + laneHeight / 2 + 4);
+                }
+
+                if (!dev.active) return;
+
+                // Plot targets on this lane
+                dev.targets.forEach(t => {
+                    const tx = paddingLeft + (t.seconds * pixelsPerSecond) - elapsedPixelOffset;
+                    if (tx < paddingLeft || tx > w) return; 
+
+                    const ty = laneY + laneHeight / 2;
+                    const diffSec = t.seconds - elapsedSeconds;
+                    
+                    if (diffSec > 0) {
+                        if (diffSec <= state.imminentThreshold) {
+                            ctx.fillStyle = 'rgba(239, 68, 68, 0.15)';
+                            ctx.beginPath();
+                            ctx.arc(tx, ty, 16 + Math.sin(Date.now() / 100) * 3, 0, Math.PI * 2);
+                            ctx.fill();
+                        } else if (diffSec <= state.readyThreshold) {
+                            ctx.fillStyle = 'rgba(16, 185, 129, 0.1)';
+                            ctx.beginPath();
+                            ctx.arc(tx, ty, 14, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+
+                    ctx.lineWidth = 2;
+                    if (t.hit) {
+                        ctx.fillStyle = 'var(--color-ready)';
+                        ctx.strokeStyle = '#059669';
+                        ctx.beginPath();
+                        ctx.arc(tx, ty, 8, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+                        
+                        const hx = paddingLeft + (t.hitTime * pixelsPerSecond) - elapsedPixelOffset;
+                        ctx.strokeStyle = 'rgba(16, 185, 129, 0.6)';
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(hx, laneY + 5);
+                        ctx.lineTo(hx, laneY + laneHeight - 5);
+                        ctx.stroke();
+
+                        ctx.fillStyle = 'var(--color-ready)';
+                        ctx.font = '9px JetBrains Mono';
+                        const devMs = t.deviation;
+                        const sign = devMs >= 0 ? '+' : '';
+                        ctx.fillText(`${sign}${Math.round(devMs)}ms`, tx - 15, ty - 12);
+                    } 
+                    else if (t.missed) {
+                        ctx.fillStyle = '#374151';
+                        ctx.strokeStyle = '#f87171';
+                        ctx.beginPath();
+                        ctx.arc(tx, ty, 7, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+                        
+                        ctx.strokeStyle = '#f87171';
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        ctx.moveTo(tx - 4, ty - 4); ctx.lineTo(tx + 4, ty + 4);
+                        ctx.moveTo(tx + 4, ty - 4); ctx.lineTo(tx - 4, ty + 4);
+                        ctx.stroke();
+                    } 
+                    else {
+                        ctx.strokeStyle = diffSec <= state.imminentThreshold ? 'var(--color-imminent)' : 
+                                         (diffSec <= state.readyThreshold ? 'var(--color-ready)' : 'var(--color-primary)');
+                        ctx.fillStyle = '#0d131f';
+                        ctx.beginPath();
+                        ctx.arc(tx, ty, 7, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        ctx.fillStyle = 'var(--text-secondary)';
+                        ctx.font = '9px sans-serif';
+                        ctx.fillText(`#${t.index}`, tx - 6, ty + 18);
+                    }
+                });
+            });
+
+            // Draw Playhead line
+            const currentHeadX = paddingLeft + (elapsedSeconds * pixelsPerSecond) - elapsedPixelOffset;
+            if (currentHeadX >= paddingLeft && currentHeadX <= w) {
+                ctx.strokeStyle = 'rgba(239, 68, 68, 0.9)';
+                ctx.lineWidth = 2;
+                ctx.shadowColor = 'rgba(239, 68, 68, 0.5)';
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.moveTo(currentHeadX, 0);
+                ctx.lineTo(currentHeadX, h - 25);
+                ctx.stroke();
+                ctx.shadowBlur = 0; 
+
+                ctx.fillStyle = 'rgba(239, 68, 68, 1)';
+                ctx.beginPath();
+                ctx.arc(currentHeadX, 0, 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Left panel dividing line
+            ctx.strokeStyle = 'var(--border-color)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(paddingLeft, 0);
+            ctx.lineTo(paddingLeft, h);
+            ctx.stroke();
+        }
+
+        // Tap hit
+        function recordHit(key) {
+            if (!state.running && !state.armedFirstPress) return;
+
+            const now = Date.now();
+
+            if (key === 'ALL') {
+                const activeKeys = Object.keys(state.devices).filter(k => state.devices[k].active);
+                if (activeKeys.length > 0) {
+                    const repKey = activeKeys[0];
+                    if (now - state.lastPressTimes[repKey] < DEBOUNCE_TIME) return;
+                }
+                
+                activeKeys.forEach(k => {
+                    state.lastPressTimes[k] = now;
+                });
+
+                const padALL = document.getElementById('pad-card-ALL');
+                if (padALL) {
+                    padALL.classList.remove('hit-flash');
+                    void padALL.offsetWidth; 
+                    padALL.classList.add('hit-flash');
+                }
+
+                if (state.armedFirstPress) {
+                    state.running = true;
+                    state.armedFirstPress = false;
+                    state.startTimeMs = Date.now();
+                    state.elapsedTime = 0;
+                    document.getElementById('btn-start').querySelector('span').innerText = '稼働中';
+                    
+                    activeKeys.forEach(k => {
+                        const firstTarget = state.devices[k].targets[0];
+                        if (firstTarget) {
+                            firstTarget.hit = true;
+                            firstTarget.hitTime = 0.0;
+                            firstTarget.deviation = 0.0;
+                            firstTarget.beepTriggeredHit = true;
+                            logRecord(k, 0.0, 0.0, 0.0, "正常打点 (起動トリガー)");
+                        }
+                    });
+                    playBeep(1400, 250);
+                    logSystemMessage("一斉起動の第一打点によりタイマーが自動起動しました。");
+                    return;
+                }
+
+                const currentSec = state.elapsedTime / 1000;
+                let hitAny = false;
+
+                activeKeys.forEach(k => {
+                    const dev = state.devices[k];
+                    const activeTargets = dev.targets.filter(t => !t.hit && !t.missed);
+                    if (activeTargets.length === 0) {
+                        logRecord(k, null, currentSec, null, "想定外打点 (ターゲットなし)");
+                        return;
+                    }
+
+                    let closestTarget = activeTargets[0];
+                    let minDiff = Math.abs(currentSec - closestTarget.seconds);
+                    for (let i = 1; i < activeTargets.length; i++) {
+                        let diff = Math.abs(currentSec - activeTargets[i].seconds);
+                        if (diff < minDiff) {
+                            minDiff = diff;
+                            closestTarget = activeTargets[i];
+                        }
+                    }
+
+                    if (minDiff <= 2.5) {
+                        closestTarget.hit = true;
+                        closestTarget.hitTime = currentSec;
+                        closestTarget.deviation = (currentSec - closestTarget.seconds) * 1000;
+                        logRecord(k, closestTarget.seconds, currentSec, closestTarget.deviation, "正常打点");
+                        hitAny = true;
+                    } else {
+                        logRecord(k, null, currentSec, null, "想定外打点 (ズレ過大)");
+                    }
+                });
+
+                if (hitAny) {
+                    playBeep(1400, 250);
+                }
+                return;
+            }
+
+            if (now - state.lastPressTimes[key] < DEBOUNCE_TIME) return;
+            state.lastPressTimes[key] = now;
+
+            const pad = document.getElementById(`pad-card-${key}`);
+            if (pad) {
+                pad.classList.remove('hit-flash');
+                void pad.offsetWidth; 
+                pad.classList.add('hit-flash');
+            }
+
+            // Handle start on first press waiting state
+            if (state.armedFirstPress) {
+                let leader = null;
+                if (state.pattern === 'sequential') {
+                    const orderArr = state.seqOrder.split('-');
+                    const activeCycleList = orderArr.filter(k => state.devices[k].active);
+                    if (activeCycleList.length > 0) leader = activeCycleList[0];
+                } else {
+                    if (state.devices[key].active) leader = key;
+                }
+
+                if (key === leader || leader === 'ANY') {
+                    state.running = true;
+                    state.armedFirstPress = false;
+                    state.startTimeMs = Date.now();
+                    state.elapsedTime = 0;
+                    document.getElementById('btn-start').querySelector('span').innerText = '稼働中';
+                    
+                    const firstTarget = state.devices[key].targets[0];
+                    if (firstTarget) {
+                        firstTarget.hit = true;
+                        firstTarget.hitTime = 0.0;
+                        firstTarget.deviation = 0.0;
+                        firstTarget.beepTriggeredHit = true;
+                        logRecord(key, 0.0, 0.0, 0.0, "正常打点 (起動トリガー)");
+                        playBeep(1400, 250);
+                        logSystemMessage("第一打点によりシーケンスタイマーが自動起動しました。");
+                    }
+                }
+                return;
+            }
+
+            const currentSec = state.elapsedTime / 1000;
+            const dev = state.devices[key];
+
+            const activeTargets = dev.targets.filter(t => !t.hit && !t.missed);
+            if (activeTargets.length === 0) {
+                logRecord(key, null, currentSec, null, "想定外打点 (ターゲットなし)");
+                return;
+            }
+
+            let closestTarget = activeTargets[0];
+            let minDiff = Math.abs(currentSec - closestTarget.seconds);
+            for (let i = 1; i < activeTargets.length; i++) {
+                let diff = Math.abs(currentSec - activeTargets[i].seconds);
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    closestTarget = activeTargets[i];
+                }
+            }
+
+            if (minDiff <= 2.5) {
+                closestTarget.hit = true;
+                closestTarget.hitTime = currentSec;
+                closestTarget.deviation = (currentSec - closestTarget.seconds) * 1000;
+                logRecord(key, closestTarget.seconds, currentSec, closestTarget.deviation, "正常打点");
+            } else {
+                logRecord(key, null, currentSec, null, "想定外打点 (ズレ過大)");
+            }
+        }
+
+        function logMissedHit(key, target) {
+            logRecord(key, target.seconds, null, null, "未打点 (タイムアウト)");
+        }
+
+        function logRecord(deviceKey, plannedSec, actualSec, deviationMs, judgment) {
+            const timestamp = formatTimeHMSf(Date.now() + state.offsetMs);
+            const record = {
+                id: state.logs.length + 1,
+                timestamp: timestamp,
+                device: deviceKey,
+                planned: plannedSec,
+                actual: actualSec,
+                deviation: deviationMs,
+                judgment: judgment
+            };
+
+            state.logs.unshift(record);
+            updateLogsTable();
+        }
+
+        function logSystemMessage(msg) {
+            const timestamp = formatTimeHMSf(Date.now() + state.offsetMs);
+            const record = {
+                id: state.logs.length + 1,
+                timestamp: timestamp,
+                device: '-',
+                planned: null,
+                actual: null,
+                deviation: null,
+                judgment: msg
+            };
+            state.logs.unshift(record);
+            updateLogsTable();
+        }
+
+        function updateLogsTable() {
+            const tbody = document.getElementById('logs-tbody');
+            if (state.logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">打点データはありません</td></tr>`;
+                return;
+            }
+
+            let html = '';
+            state.logs.forEach(log => {
+                let devBadge = '-';
+                if (log.device !== '-') {
+                    let orderLabel = "";
+                    if (state.pattern === 'sequential') {
+                        const orderArr = state.seqOrder.split('-');
+                        const activeCycleList = orderArr.filter(k => state.devices[k].active);
+                        const idx = activeCycleList.indexOf(log.device);
+                        if (idx !== -1) {
+                            orderLabel = `${idx + 1}番: `;
+                        }
+                    } else {
+                        const keys = ['A', 'B', 'C'];
+                        const idx = keys.indexOf(log.device);
+                        orderLabel = `${idx + 1}番: `;
+                    }
+                    devBadge = `<span class="badge-dev ${log.device}">${orderLabel}装置 ${log.device}</span>`;
+                }
+
+                let diffText = '-';
+                let diffClass = '';
+                if (log.deviation !== null) {
+                    const devVal = Math.round(log.deviation);
+                    const sign = devVal >= 0 ? '+' : '';
+                    diffText = `${sign}${devVal} ms`;
+                    
+                    const absVal = Math.abs(devVal);
+                    if (absVal <= 50) {
+                        diffClass = 'dev-diff-good';
+                    } else if (absVal <= 150) {
+                        diffClass = 'dev-diff-warn';
+                    } else {
+                        diffClass = 'dev-diff-bad';
+                    }
+                }
+
+                const plannedStr = log.planned !== null ? log.planned.toFixed(2) + 's' : '-';
+                const actualStr = log.actual !== null ? log.actual.toFixed(2) + 's' : '-';
+
+                let judgmentColor = 'inherit';
+                if (log.judgment.includes('想定外')) judgmentColor = 'var(--color-warning)';
+                if (log.judgment.includes('未打点')) judgmentColor = 'var(--text-muted)';
+                if (log.judgment.includes('正常')) judgmentColor = '#34d399';
+
+                html += `
+                    <tr>
+                        <td class="text-mono">${log.id}</td>
+                        <td class="text-mono">${log.timestamp}</td>
+                        <td>${devBadge}</td>
+                        <td class="text-mono">${plannedStr}</td>
+                        <td class="text-mono">${actualStr}</td>
+                        <td class="text-mono ${diffClass}">${diffText}</td>
+                        <td style="color: ${judgmentColor}; font-weight: 500;">${log.judgment}</td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // CSV Log Exporter
+        function exportLogsCSV() {
+            if (state.logs.length === 0) {
+                alert("エクスポートするログデータがありません。");
+                return;
+            }
+
+            let csvContent = "\ufeffNo.,打点時間,装置,計画(秒),実績(秒),差分ズレ(ミリ秒),判定\r\n";
+            state.logs.forEach(log => {
+                const dev = log.device !== '-' ? `装置${log.device}` : '-';
+                const planned = log.planned !== null ? log.planned : '';
+                const actual = log.actual !== null ? log.actual : '';
+                const devMs = log.deviation !== null ? Math.round(log.deviation) : '';
+                
+                csvContent += `${log.id},${log.timestamp},${dev},${planned},${actual},${devMs},"${log.judgment}"\r\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            
+            const fileDate = new Date().toISOString().slice(0, 10);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `startup_timing_log_b_${fileDate}.csv`);
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function clearLogs() {
+            if (confirm("すべてのログを削除しますか？")) {
+                state.logs = [];
+                updateLogsTable();
+            }
+        }
+
+        // Simulator Demo logic
+        function toggleSimMode() {
+            const btn = document.getElementById('btn-sim');
+            if (simActive) {
+                simActive = false;
+                clearInterval(simIntervalId);
+                btn.innerText = 'テスト自動打点 開始';
+                btn.style.borderColor = '';
+                btn.style.color = '';
+                logSystemMessage("テスト自動打点を停止しました。");
+            } else {
+                if (!state.running && !state.armedFirstPress) {
+                    alert("自動打点をテストするには、まず「開始」ボタン（または起動待機状態）にしてから開始してください。");
+                    return;
+                }
+                simActive = true;
+                btn.innerText = 'テスト自動打点 停止';
+                btn.style.borderColor = 'var(--color-imminent)';
+                btn.style.color = 'var(--color-imminent)';
+                logSystemMessage("テスト自動打点モードを開始しました。ターゲット時間付近で自動入力が行われます。");
+                
+                const simStartTimestamp = Date.now();
+                let firstPressTriggered = false;
+
+                simIntervalId = setInterval(() => {
+                    if (!state.running && !state.armedFirstPress) {
+                        toggleSimMode();
+                        return;
+                    }
+
+                    // Automatic trigger if waiting on first press
+                    if (state.armedFirstPress) {
+                        if (Date.now() - simStartTimestamp >= 1000 && !firstPressTriggered) {
+                            firstPressTriggered = true;
+                            let leader = null;
+                            if (state.pattern === 'sequential') {
+                                const orderArr = state.seqOrder.split('-');
+                                const activeCycleList = orderArr.filter(k => state.devices[k].active);
+                                if (activeCycleList.length > 0) leader = activeCycleList[0];
+                            } else {
+                                const activeKeys = Object.keys(state.devices).filter(k => state.devices[k].active);
+                                if (activeKeys.length > 0) leader = activeKeys[0];
+                            }
+                            if (leader) {
+                                recordHit(leader);
+                            }
+                        }
+                        return;
+                    }
+
+                    const elapsedSeconds = state.elapsedTime / 1000;
+                    const keys = ['A', 'B', 'C'];
+                    
+                    keys.forEach(key => {
+                        const dev = state.devices[key];
+                        if (!dev.active) return;
+                        
+                        const nextTarget = dev.targets.find(t => !t.hit && !t.missed);
+                        if (!nextTarget) return;
+
+                        const randOffset = (Math.random() * 0.16) - 0.08; // -80ms to +80ms
+                        const simHitSec = nextTarget.seconds + randOffset;
+                        
+                        if (elapsedSeconds >= simHitSec) {
+                            recordHit(key);
+                        }
+                    });
+                }, 50);
+            }
+        }
+    </script>
+</body>
+</html>
